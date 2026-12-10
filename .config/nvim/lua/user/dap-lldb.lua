@@ -7,3 +7,5 @@ end
 dap_lldb.setup({
 
 })
+-- NOTE: If we have problem with debugger uncomment these^
+

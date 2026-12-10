@@ -1,3 +1,6 @@
+# If not running interactively, don't do anything
+[[ $- != *i* ]] && return
+
 # Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
 # Initialization code that may require console input (password prompts, [y/n]
 # confirmations, etc.) must go above this block; everything else may go below.
@@ -5,7 +8,8 @@ if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
 fi
 
-typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
+# GITSTATUS_LOG_LEVEL=DEBUG
+# typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
 
 # # If you come from bash you might have to change your $PATH.
 # # export PATH=$HOME/bin:/usr/local/bin:$PATH
@@ -113,8 +117,11 @@ typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
 # 
 
 # source ~/github/zsh-autocomplete/zsh-autocomplete.plugin.zsh
-source ~/github/zsh-autocomplete/zsh-autocomplete.plugin.zsh
-source ~/.config/zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+if [[ -o interactive ]]; then
+	source ~/github/zsh-autocomplete/zsh-autocomplete.plugin.zsh
+	source ~/.config/zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+fi
+
 # source ~/.config/zsh/zsh-autosuggestions/zsh-autosuggestions.zsh
 # source ~/.config/zsh/zsh-history-substring-search/zsh-history-substring-search.zsh
  
@@ -126,7 +133,9 @@ source ~/.config/zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 # #  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
 # #fi
 # #
-source ~/powerlevel10k/powerlevel10k.zsh-theme
+if [[ -o interactive ]]; then
+	source ~/powerlevel10k/powerlevel10k.zsh-theme
+fi
 
 # #
 # ## To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
@@ -152,7 +161,7 @@ else
     if [ -f "/usr/etc/profile.d/conda.sh" ]; then
         . "/usr/etc/profile.d/conda.sh"
     else
-        export PATH="/usr/bin:$PATH"
+        export PATH="$PATH:/usr/bin"
     fi
 fi
 unset __conda_setup
@@ -175,7 +184,10 @@ export ZSH=/usr/share/oh-my-zsh/
 # See https://github.com/ohmyzsh/ohmyzsh/wiki/Themes
 # if you installed the package oh-my-zsh-powerline-theme-git then you type here "powerline" as zsh theme
 # ZSH_THEME="random"
-ZSH_THEME="powerline"
+# ZSH_THEME="sorin"
+# ZSH_THEME="avit"
+# ZSH_THEME="bureau"
+# ZSH_THEME="bira"
 # ZSH_THEME="maran"
 # ZSH_THEME="amuse"
 # ZSH_THEME="powerlevel10k/powerlevel10k"
@@ -245,9 +257,13 @@ plugins=(
     git
 )
 
-if [ -f $ZSH/oh-my-zsh.sh ]; then
-  source $ZSH/oh-my-zsh.sh
+if [[ -o interactive ]]; then
+    source $ZSH/oh-my-zsh.sh
 fi
+
+# if [ -f $ZSH/oh-my-zsh.sh ]; then
+#   source $ZSH/oh-my-zsh.sh
+# fi
 
 # User configuration
 
@@ -278,9 +294,6 @@ setopt GLOB_DOTS
 unsetopt SHARE_HISTORY
 #setopt SHARE_HISTORY
 
-# If not running interactively, don't do anything
-[[ $- != *i* ]] && return
-
 export HISTCONTROL=ignoreboth:erasedups
 
 # Make nano the default editor
@@ -299,6 +312,8 @@ if [ -d "$HOME/.local/bin" ] ;
 fi
 
 ### ALIASES ###
+source ~/.bashrc
+
 
 #list
 # alias ls='ls --color=auto'
@@ -680,11 +695,36 @@ alias personal='cp -Rf /personal/* ~'
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
-source ~/.bashrc
-
 # opencode
 export PATH=/home/patu/.opencode/bin:$PATH
 
 export NVM_DIR="$HOME/.config/nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+
+# bun completions
+[ -s "/home/patu/.bun/_bun" ] && source "/home/patu/.bun/_bun"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+# >>> headroom persistent env >>>
+export HEADROOM_PORT="8787"
+export HEADROOM_HOST="127.0.0.1"
+export HEADROOM_MODE="cache"
+export HEADROOM_BACKEND="anthropic"
+export HEADROOM_TELEMETRY="off"
+export ANTHROPIC_BASE_URL="http://127.0.0.1:8787"
+export ENABLE_TOOL_SEARCH="true"
+# <<< headroom persistent env <<<
+
+# Added by LM Studio CLI tool (lms)
+export PATH="$PATH:/home/patu/.cache/lm-studio/bin"
+export PATH="$HOME/.local/bin:$PATH"
+
+# Force OpenCode TUI to use kitty graphics protocol for full-res image previews
+export OPENTUI_IMAGE_PROTOCOL=kitty
+
+fpath+=~/.zfunc; autoload -Uz compinit; compinit
+

@@ -1,4 +1,3 @@
-
 --vim.api.nvim_exec('language en_US', true)
 --[[ vim.opt.foldmethod = "expr" ]]
 --[[ vim.opt.foldexpr = "nvim_treesitter#foldexpr()" ]]
@@ -45,17 +44,56 @@ require("user.wyvern_engine")
 
 -- print("NVIM init called!")
 
+local previewers = require("telescope.previewers")
+local builtin = require("telescope.builtin")
+
+local delta = previewers.new_termopen_previewer({
+	get_command = function(entry)
+		if entry.status == "??" then
+			-- Untracked files: just show the file content
+			return { "bat", "--style=plain", entry.path }
+		end
+
+		-- Staged changes
+		if entry.status:sub(1, 1) ~= " " then
+			return {
+				"git",
+				"-c",
+				"core.pager=delta --dark --paging=always",
+				"diff",
+				"--cached",
+				"--",
+				entry.path,
+			}
+		end
+
+		-- Unstaged changes
+		return {
+			"git",
+			"-c",
+			"core.pager=delta --dark --paging=always",
+			"diff",
+			"--",
+			entry.path,
+		}
+	end,
+})
+
+vim.keymap.set("n", "<leader>go", function()
+	builtin.git_status({ previewer = delta })
+end)
+
 if vim.g.neovide then
-    vim.g.neovide_cursor_trail_legnth = 0
-    vim.g.neovide_cursor_animation_length = 0
-    vim.o.guifont = "Jetbrains Mono"
+	vim.g.neovide_cursor_trail_legnth = 0
+	vim.g.neovide_cursor_animation_length = 0
+	vim.o.guifont = "Jetbrains Mono"
 end
 
 -- Auto read file script
 vim.o.autoread = true
 vim.api.nvim_create_autocmd({ "BufEnter", "CursorHold", "CursorHoldI", "FocusGained" }, {
-  command = "if mode() != 'c' | checktime | endif",
-  pattern = { "*" },
+	command = "if mode() != 'c' | checktime | endif",
+	pattern = { "*" },
 })
 
 -- Extra settings
@@ -73,16 +111,16 @@ vim.cmd("highlight CurSearch guifg=#223355 guibg=#80aaec")
 -- vim.cmd("highlight Visual guifg=#e678DD guibg=#1e1219")
 
 -- vim.api.nvim_create_autocmd({ 'VimEnter', 'SessionLoadPost' }, {
-    -- callback = function()
-    --     if vim.g.SessionLoad then return end
-    --     vim.cmd('NvimTreeOpen')
-    --     vim.cmd('NvimTreeClose')
-    --     vim.cmd.wincmd('l')
-    --     -- vim.cmd('vnew')
-    --     -- vim.cmd('vnew')
-    --     -- vim.cmd('bd')
-    -- end,
-    -- once = true
+-- callback = function()
+--     if vim.g.SessionLoad then return end
+--     vim.cmd('NvimTreeOpen')
+--     vim.cmd('NvimTreeClose')
+--     vim.cmd.wincmd('l')
+--     -- vim.cmd('vnew')
+--     -- vim.cmd('vnew')
+--     -- vim.cmd('bd')
+-- end,
+-- once = true
 -- })
 
 -- NOTE: Rainbow csv plugin

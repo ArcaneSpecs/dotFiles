@@ -34,7 +34,7 @@ local options = {
     sidescrolloff = 8,
     guifont = "monospace:h17",               -- the font used in graphical neovim applications
     foldlevel = 99,
-    shellcmdflag="-ic"
+    -- shellcmdflag="-ic"
 }
 
 -- Disable default file explorer

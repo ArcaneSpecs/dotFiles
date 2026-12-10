@@ -69,7 +69,8 @@ vim.cmd([[
 
 keymap("n", "<A-o>", ":lua require('utils.NvimUtilities').switch_file_pair()<CR>", opts)
 
-keymap("n", "<leader>Z", ":w<CR>:source %<CR>", opts)
+-- keymap("n", "<leader>Z", ":w<CR>:source %<CR>", opts)
+
 -- Set tab to tab
 keymap("i", "<Tab>", "<Tab>", opts)
 
@@ -310,7 +311,7 @@ keymap("n", "<leader>N", ":lua require('neogen').generate()<CR>", opts)
 
 -- Insert --
 -- Press jk fast to exit insert mode
-keymap("i", "jk", "<ESC>", opts)
+-- keymap("i", "jk", "<ESC>", opts)
 
 -- Visual --
 -- Stay in indent mode

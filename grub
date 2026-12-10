@@ -7,7 +7,7 @@ GRUB_DISTRIBUTOR="Arch"
 # GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet"
 
 # Clearcpuid=514 for Hogwarts: Legacy
-GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 mitigations=off split_lock_detect=off split_lock_mitigate=0 pci=nommconf amd_iommu=on iommu=pt nokaslr amdgpu.dpm=1 clearcpuid=514"
+GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 mitigations=off split_lock_detect=off split_lock_mitigate=0 pci=nommconf amd_iommu=on iommu=pt nokaslr amdgpu.dpm=1 amdgpu.user_queue=0 clearcpuid=514 reserve_mem=1M:4096:oops ramoops.mem_name=oops ramoops.ecc=1 nmi_watchdog=1 reboot=warm"
 
 GRUB_CMDLINE_LINUX="rootfstype=ext4"
 

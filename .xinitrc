@@ -1,3 +1,4 @@
+export _JAVA_AWT_WM_NONREPARENTING=1
 /bin/sh -c ~/.config/autostart/init.sh
 /bin/sh -c ~/.config/i3/auto_start.sh
 i3

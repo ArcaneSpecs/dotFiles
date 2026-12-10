@@ -189,6 +189,240 @@ require("lazy").setup({
 	-- 	end,
 	-- },
 
+	-- NOTE: Instant every change update version of color picker:
+	-- {
+	-- 	"eero-lehtinen/oklch-color-picker.nvim",
+	-- 	version = "^4",
+	-- 	event = "VeryLazy",
+	-- 	keys = {
+	-- 		{
+	-- 			"<leader>Z",
+	-- 			function()
+	-- 				local line = vim.api.nvim_get_current_line()
+	-- 				-- Match exactly 4 floats inside brackets
+	-- 				local start_idx, end_idx = line:find("%[%s*[%d%.]+%s*,%s*[%d%.]+%s*,%s*[%d%.]+%s*,%s*[%d%.]+%s*%]")
+	--
+	-- 				if not start_idx then
+	-- 					vim.notify("No color array found on this line", vim.log.levels.WARN)
+	-- 					return
+	-- 				end
+	--
+	-- 				-- Extract the initial color and remove spaces
+	-- 				local initial_color = line:sub(start_idx + 1, end_idx - 1):gsub("%s+", "")
+	-- 				local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+	-- 				local col_start = start_idx - 1
+	-- 				local col_end = end_idx
+	--
+	-- 				-- YOUR EXACT PATH:
+	-- 				local picker_binary = "/github_dir/oklch-color-picker/target/debug/oklch-color-picker"
+	--
+	-- 				if vim.fn.executable(picker_binary) == 0 then
+	-- 					vim.notify("Picker binary not found at: " .. picker_binary, vim.log.levels.ERROR)
+	-- 					return
+	-- 				end
+	--
+	-- 				-- Exact working arguments from your terminal test
+	-- 				local cmd = { picker_binary, initial_color, "-f", "raw_rgb_float" }
+	--
+	-- 				vim.fn.jobstart(cmd, {
+	-- 					stdout_buffered = false, -- Stream live
+	-- 					on_stdout = function(_, data, _)
+	-- 						if not data then
+	-- 							return
+	-- 						end
+	-- 						for _, chunk in ipairs(data) do
+	-- 							-- Clean the chunk of any carriage returns/newlines
+	-- 							local clean_chunk = chunk:gsub("[\r\n]", "")
+	--
+	-- 							if clean_chunk ~= "" then
+	-- 								vim.schedule(function()
+	-- 									-- Format the floats nicely (e.g. 0.3 -> 0.30)
+	-- 									local parts = vim.split(clean_chunk, ",")
+	-- 									local formatted_parts = {}
+	-- 									for _, v in ipairs(parts) do
+	-- 										table.insert(formatted_parts, string.format("%.2f", tonumber(v) or 0))
+	-- 									end
+	-- 									local new_text = "[ " .. table.concat(formatted_parts, ", ") .. " ]"
+	--
+	-- 									-- Safety check: ensure buffer is still valid
+	-- 									if vim.api.nvim_buf_is_valid(0) then
+	-- 										-- Replace the text in the buffer
+	-- 										vim.api.nvim_buf_set_text(0, row, col_start, row, col_end, { new_text })
+	--
+	-- 										-- Update the end column for the next stream tick
+	-- 										col_end = col_start + #new_text
+	--
+	-- 										-- INSTANT SAVE to disk
+	-- 										vim.cmd("silent! write")
+	-- 									end
+	-- 								end)
+	-- 							end
+	-- 						end
+	-- 					end,
+	-- 					on_stderr = function(_, data, _)
+	-- 						if data and data[1] and data[1] ~= "" then
+	-- 							vim.schedule(function()
+	-- 								vim.notify("Picker Error: " .. table.concat(data, "\n"), vim.log.levels.ERROR)
+	-- 							end)
+	-- 						end
+	-- 					end,
+	-- 				})
+	-- 			end,
+	-- 			desc = "Live Color Picker",
+	-- 		},
+	-- 	},
+	-- 	opts = {
+	-- 		highlight = { enabled = true },
+	-- 		patterns = {
+	-- 			raw_rgb_square = {
+	-- 				format = "raw_rgb_float",
+	-- 				"%[()[%d.,%s]+()%]",
+	-- 			},
+	-- 		},
+	-- 	},
+	-- },
+
+	{
+		"eero-lehtinen/oklch-color-picker.nvim",
+		version = "^4",
+		event = "VeryLazy",
+		keys = {
+			{
+				"<leader>Z",
+				function()
+					local line = vim.api.nvim_get_current_line()
+					local start_idx, end_idx = nil, nil
+					local is_vec = false
+					local initial_color = nil
+					local components = 4
+
+					-- 1. Try JSON array format: [ 0.30, 0.80, 0.89, 1.0 ]
+					local s, e, cap = line:find("%[%s*([%d%.%-e, ]+)%s*%]")
+					if s then
+						start_idx = s
+						end_idx = e
+						initial_color = cap:gsub("%s+", "")
+						components = #vim.split(initial_color, ",")
+					else
+						-- 2. Try vec3/vec4 format: vec3( 0.0, 0.0, 1.0 )
+						local s2, e2, c1, c2 = line:find("vec[34]%s*%(%s*()[%d%.%-e, ]+()%s*%)")
+						if s2 then
+							start_idx = c1
+							end_idx = c2 - 1
+							initial_color = line:sub(start_idx, end_idx):gsub("%s+", "")
+							components = #vim.split(initial_color, ",")
+							is_vec = true
+						end
+					end
+
+					if not start_idx then
+						vim.notify("No color array or vec3 found on this line", vim.log.levels.WARN)
+						return
+					end
+
+					local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+
+					-- YOUR EXACT PATH:
+					local picker_binary = "/github_dir/oklch-color-picker/target/debug/oklch-color-picker"
+
+					if vim.fn.executable(picker_binary) == 0 then
+						vim.notify("Picker binary not found at: " .. picker_binary, vim.log.levels.ERROR)
+						return
+					end
+
+					-- Exact working arguments from your terminal test
+					local cmd = { picker_binary, initial_color, "-f", "raw_rgb_float" }
+
+					-- DEBOUNCE SETUP
+					local uv = vim.uv or vim.loop
+					local timer = uv.new_timer()
+					local pending_text = nil
+
+					local function apply_update()
+						if pending_text then
+							local text_to_apply = pending_text
+							pending_text = nil -- clear it so we don't apply twice
+
+							if vim.api.nvim_buf_is_valid(0) then
+								if is_vec then
+									-- Only replace the numbers inside the parentheses
+									vim.api.nvim_buf_set_text(0, row, start_idx - 1, row, end_idx, { text_to_apply })
+									end_idx = (start_idx - 1) + #text_to_apply
+								else
+									-- Replace the whole [ ... ]
+									local new_text = "[ " .. text_to_apply .. " ]"
+									vim.api.nvim_buf_set_text(0, row, start_idx - 1, row, end_idx, { new_text })
+									end_idx = (start_idx - 1) + #new_text
+								end
+								vim.cmd("silent! write")
+							end
+						end
+					end
+
+					vim.fn.jobstart(cmd, {
+						stdout_buffered = false, -- Stream live
+						on_stdout = function(_, data, _)
+							if not data then
+								return
+							end
+							for _, chunk in ipairs(data) do
+								local clean_chunk = chunk:gsub("[\r\n]", "")
+
+								if clean_chunk ~= "" then
+									-- Format the floats nicely (e.g. 0.3 -> 0.30)
+									local parts = vim.split(clean_chunk, ",")
+									local formatted_parts = {}
+									for _, v in ipairs(parts) do
+										table.insert(formatted_parts, string.format("%.2f", tonumber(v) or 0))
+									end
+
+									-- Ensure output matches input component count (3 for vec3, 4 for array)
+									if components == 3 and #formatted_parts > 3 then
+										formatted_parts = { formatted_parts[1], formatted_parts[2], formatted_parts[3] }
+									elseif components == 4 and #formatted_parts == 3 then
+										table.insert(formatted_parts, "1.00")
+									end
+
+									-- Store the latest text in our variable
+									pending_text = table.concat(formatted_parts, ", ")
+
+									-- Reset the timer (150ms delay)
+									timer:stop()
+									timer:start(150, 0, vim.schedule_wrap(apply_update))
+								end
+							end
+						end,
+						on_stderr = function(_, data, _)
+							if data and data[1] and data[1] ~= "" then
+								vim.schedule(function()
+									vim.notify("Picker Error: " .. table.concat(data, "\n"), vim.log.levels.ERROR)
+								end)
+							end
+						end,
+						on_exit = function()
+							-- Clean up the timer to prevent memory leaks
+							timer:stop()
+							timer:close()
+
+							-- Apply any final pending update immediately on exit
+							vim.schedule(apply_update)
+						end,
+					})
+				end,
+				desc = "Live Color Picker",
+			},
+		},
+		opts = {
+			highlight = { enabled = true },
+			patterns = {
+				raw_rgb_square = {
+					format = "raw_rgb_float",
+					"%[()[%d.,%s]+()%]",
+				},
+			},
+		},
+	},
+
 	-- Opencode
 	{
 		"NickvanDyke/opencode.nvim",
@@ -199,31 +433,72 @@ require("lazy").setup({
 			{ "folke/snacks.nvim", opts = { input = {}, picker = {}, terminal = {} } },
 		},
 		config = function()
-			---@type opencode.Opts
+			local service_path = vim.fn.expand("~/.local/state/opencode/service.json")
+			local ok, service = pcall(function()
+				return vim.fn.json_decode(vim.fn.readfile(service_path)[1])
+			end)
+
 			vim.g.opencode_opts = {
-				-- Your configuration, if any — see `lua/opencode/config.lua`, or "goto definition".
+				server = {
+					url = ok and service.url or "http://127.0.0.1:49374",
+					start = function() end,
+					username = "opencode",
+					password = ok and service.password or nil,
+				},
 			}
+
+			vim.o.autoread = true
 
 			-- Required for `opts.events.reload`.
 			vim.o.autoread = true
 
 			-- Recommended/example keymaps.
 			vim.keymap.set({ "n", "x" }, "<leader>oa", function()
-				require("opencode").ask("@this: ", { submit = true })
-			end, { desc = "Ask opencode" })
-			vim.keymap.set({ "n", "x" }, "<leader>ox", function()
-				require("opencode").select()
-			end, { desc = "Execute opencode action…" })
-			vim.keymap.set({ "n", "t" }, "<leader>ot", function()
-				require("opencode").toggle()
-			end, { desc = "Toggle opencode" })
+				require("opencode").ask("@this: ")
+			end, { desc = "Ask opencode (review before send)" })
+
+			-- vim.keymap.set("n", "<leader>of", function()
+			-- 	local text = string.format("%s:%d ", vim.fn.expand("%:t"), vim.fn.line("."))
+			-- 	local out = vim.fn.system({ "kitten", "@", "send-text", "--match", "title:OpenCode", text })
+			-- 	if vim.v.shell_error ~= 0 then
+			-- 		vim.notify("kitten: " .. out, vim.log.levels.WARN)
+			-- 	end
+			-- end, { desc = "Send line ref to opencode" })
+
+			vim.keymap.set({ "n", "x" }, "<leader>of", function()
+				local text = string.format("%s:%d ", vim.fn.expand("%:."), vim.fn.line("."))
+
+				-- Find the session whose window is running opencode
+				local list = vim.fn.system({
+					"tmux",
+					"list-windows",
+					"-a",
+					"-F",
+					"#{session_name}:#{window_index} #{pane_current_command}",
+				})
+				local target
+				for line in list:gmatch("[^\n]+") do
+					local t, cmd = line:match("^(%S+)%s+(.+)$")
+					if cmd and cmd:match("opencode") then
+						target = t
+						break
+					end
+				end
+
+				if not target then
+					vim.notify("no opencode tmux window found", vim.log.levels.WARN)
+					return
+				end
+
+				local out = vim.fn.system({ "tmux", "send-keys", "-t", target, text })
+				if vim.v.shell_error ~= 0 then
+					vim.notify("tmux: " .. out, vim.log.levels.WARN)
+				end
+			end, { desc = "Send line ref to opencode" })
 
 			vim.keymap.set({ "n", "x" }, "<leader>or", function()
-				return require("opencode").operator("@this ", { submit = false })
-			end, { expr = true, desc = "Add range to opencode" })
-			vim.keymap.set("n", "<leader>of", function()
-				return require("opencode").operator("@this ") .. "_"
-			end, { expr = true, desc = "Add line to opencode" })
+				return require("opencode").operator("@this ")
+			end, { expr = true, desc = "Append range to OpenCode" })
 
 			vim.keymap.set("n", "<A-C-u>", function()
 				require("opencode").command("session.half.page.up")
@@ -237,6 +512,16 @@ require("lazy").setup({
 			vim.keymap.set("n", "-", "<C-x>", { desc = "Decrement", noremap = true })
 		end,
 	},
+	-- Claude code
+	-- {
+	-- 	"greggh/claude-code.nvim",
+	-- 	dependencies = {
+	-- 		"nvim-lua/plenary.nvim", -- Required for git operations
+	-- 	},
+	-- 	config = function()
+	-- 		require("claude-code").setup()
+	-- 	end,
+	-- },
 	-- {
 	-- 	"NickvanDyke/opencode.nvim",
 	-- 	dependencies = { "folke/snacks.nvim" },
@@ -650,6 +935,9 @@ require("lazy").setup({
 	},
 	{
 		"kdheepak/lazygit.nvim",
+		config = function()
+			--
+		end,
 	},
 	{
 		"joshdick/onedark.vim",
@@ -947,6 +1235,62 @@ require("lazy").setup({
 			end)
 		end,
 	},
+
+	--- fff file search
+	{
+		"dmtrKovalenko/fff.nvim",
+		build = function()
+			-- downloads a prebuilt binary or falls back to cargo build
+			require("fff.download").download_or_build_binary()
+		end,
+
+		-- for nixos:
+		-- build = "nix run .#release",
+		opts = {
+			debug = {
+				enabled = true,
+				show_scores = true,
+			},
+
+			keymaps = {
+				move_up = { "<Up>", "<C-k>", "<C-p>" },
+				move_down = { "<Down>", "<C-j>", "<C-n>" },
+			},
+		},
+		lazy = false, -- the plugin lazy-initialises itself
+		keys = {
+			{
+				"<leader>f",
+				function()
+					require("fff").find_files()
+				end,
+				desc = "FFFind files",
+			},
+			{
+				"<leader>F",
+				function()
+					require("fff").live_grep()
+				end,
+				desc = "LiFFFe grep",
+			},
+			{
+				"<leader>z",
+				function()
+					require("fff").live_grep({ grep = { modes = { "fuzzy", "plain" } } })
+				end,
+				desc = "Live fffuzy grep",
+			},
+			{
+				"<leader>R",
+				function()
+					require("fff").live_grep_under_cursor()
+				end,
+				mode = { "n", "x" },
+				desc = "Search current word / selection",
+			},
+		},
+	},
+
 	{
 		"akinsho/bufferline.nvim",
 		version = "*",
@@ -1188,6 +1532,10 @@ require("lazy").setup({
 				jsonls = {
 					settings = {},
 					filetypes = { "json", "jsonc", "wscene" },
+					on_attach = function(client, _)
+						-- Disable formatting so conform.nvim (clang-format) takes over
+						client.server_capabilities.documentFormattingProvider = false
+					end,
 				},
 				glsl_analyzer = {
 					-- settings = {},
@@ -1283,7 +1631,18 @@ require("lazy").setup({
 				-- You can use a sub-list to tell conform to run *until* a formatter
 				-- is found.
 				-- javascript = { { "prettierd", "prettier" } },
+				json = { "clang-format" },
+				jsonc = { "clang-format" },
+				-- odin = { "odinfmt" }, -- Commented out: will now fall back to LSP (ols)
 			},
+			-- formatters = {
+			-- 	-- Configure odinfmt to read from stdin
+			-- 	odinfmt = {
+			-- 		command = "odinfmt",
+			-- 		args = { "-stdin" },
+			-- 		stdin = true,
+			-- 	},
+			-- },
 		},
 	},
 
